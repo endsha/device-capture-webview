@@ -1,0 +1,156 @@
+.capture {
+  --frame-color: #ffd23f;
+  --pill-bg: rgba(255, 255, 255, 0.92);
+  --pill-text: #1a1a1f;
+  --scrim: rgba(0, 0, 0, 0.55);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: var(--sans);
+}
+
+/* --- Camera surface --- */
+.capture__video,
+.capture__shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.capture__video[data-hidden='true'] {
+  visibility: hidden;
+}
+
+.capture__canvas {
+  display: none;
+}
+
+/* --- Overlay scaffold --- */
+.capture__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  padding:
+    calc(var(--safe-top) + 1.25rem) 1.25rem
+    calc(var(--safe-bottom) + 2rem);
+  pointer-events: none;
+}
+
+.capture__overlay--review {
+  grid-template-rows: 1fr auto;
+}
+
+.capture__overlay > * {
+  pointer-events: auto;
+}
+
+/* --- Instruction --- */
+.capture__hint {
+  margin: 0;
+  text-align: center;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 6px var(--scrim);
+}
+
+/* --- Framing guide --- */
+.capture__frame {
+  justify-self: center;
+  width: min(82vw, 460px);
+  aspect-ratio: 3 / 4;
+  max-height: 100%;
+  border: 2px dashed var(--frame-color);
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 100vmax var(--scrim),
+    inset 0 0 24px rgba(0, 0, 0, 0.25);
+}
+
+/* --- Controls --- */
+.capture__controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.875rem;
+  flex-wrap: wrap;
+}
+
+.pill {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.875rem 1.75rem;
+  min-width: 8.5rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--pill-text);
+  background: var(--pill-bg);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast, 150ms) ease,
+    opacity var(--duration-fast, 150ms) ease,
+    box-shadow var(--duration-fast, 150ms) ease;
+}
+
+.pill:hover {
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38);
+}
+
+.pill:active {
+  transform: scale(0.96);
+}
+
+.pill:focus-visible {
+  outline: 3px solid var(--frame-color);
+  outline-offset: 3px;
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pill--primary {
+  color: #1a1a1f;
+  background: var(--frame-color);
+}
+
+/* --- Status / error --- */
+.capture__status {
+  position: absolute;
+  inset-block-end: calc(var(--safe-bottom) + 6.5rem);
+  inset-inline: 1.25rem;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  text-align: center;
+  text-shadow: 0 1px 6px var(--scrim);
+}
+
+.capture__status--error {
+  inset-block: 0;
+  align-content: center;
+  background: var(--scrim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill {
+    transition: none;
+  }
+  .pill:active {
+    transform: none;
+  }
+}
