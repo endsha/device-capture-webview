@@ -15,17 +15,12 @@
 }
 
 /* --- Camera surface --- */
-.capture__video,
-.capture__shot {
+.capture__video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.capture__video[data-hidden='true'] {
-  visibility: hidden;
 }
 
 .capture__canvas {
@@ -41,26 +36,39 @@
   align-items: center;
   padding:
     calc(var(--safe-top) + 1.25rem) 1.25rem
-    calc(var(--safe-bottom) + 2rem);
+    calc(var(--safe-bottom) + 1.75rem);
   pointer-events: none;
-}
-
-.capture__overlay--review {
-  grid-template-rows: 1fr auto;
 }
 
 .capture__overlay > * {
   pointer-events: auto;
 }
 
-/* --- Instruction --- */
+/* --- Top: instruction + counter --- */
+.capture__top {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  text-align: center;
+}
+
 .capture__hint {
   margin: 0;
-  text-align: center;
   font-size: 1.0625rem;
   font-weight: 500;
   letter-spacing: 0.01em;
   text-shadow: 0 1px 6px var(--scrim);
+}
+
+.capture__counter {
+  margin: 0;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #1a1a1f;
+  background: var(--frame-color);
 }
 
 /* --- Framing guide --- */
@@ -76,14 +84,58 @@
     inset 0 0 24px rgba(0, 0, 0, 0.25);
 }
 
-/* --- Controls --- */
-.capture__controls {
-  display: flex;
-  justify-content: center;
-  gap: 0.875rem;
-  flex-wrap: wrap;
+/* --- Bottom: tray (children) + shutter --- */
+.capture__bottom {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
 }
 
+.capture__shutter {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 4px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast, 150ms) ease,
+    opacity var(--duration-fast, 150ms) ease;
+}
+
+.capture__shutter-core {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15) inset;
+}
+
+.capture__shutter:active {
+  transform: scale(0.92);
+}
+
+.capture__shutter:focus-visible {
+  outline: 3px solid var(--frame-color);
+  outline-offset: 4px;
+}
+
+.capture__shutter:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.capture__note {
+  margin: 0;
+  font-size: 0.875rem;
+  text-shadow: 0 1px 6px var(--scrim);
+}
+
+/* --- Shared pill button --- */
 .pill {
   appearance: none;
   border: 0;
@@ -130,7 +182,7 @@
 /* --- Status / error --- */
 .capture__status {
   position: absolute;
-  inset-block-end: calc(var(--safe-bottom) + 6.5rem);
+  inset-block-end: calc(var(--safe-bottom) + 7.5rem);
   inset-inline: 1.25rem;
   margin: 0;
   display: grid;
@@ -147,10 +199,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill {
+  .pill,
+  .capture__shutter {
     transition: none;
   }
-  .pill:active {
+  .pill:active,
+  .capture__shutter:active {
     transform: none;
   }
 }

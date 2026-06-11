@@ -1,22 +1,43 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, type ReactNode } from 'react'
 import { useRearCamera } from '../../hooks/useRearCamera'
 import './camera.css'
 
 const INSTRUCTION = 'Đưa thiết bị vào khung hình'
+const JPEG_QUALITY = 0.9
 
 interface CameraCaptureProps {
-  /** Called with a JPEG data URL when the user confirms a shot. */
-  onCapture?: (dataUrl: string) => void
-  /** Called when the user cancels the capture flow. */
-  onCancel?: () => void
+  /** Called with a fresh JPEG blob each time the shutter fires. */
+  onCapture: (blob: Blob) => void
+  /** Number of shots already taken (for the counter + max guard). */
+  count: number
+  /** Minimum shots required before the set can be submitted. */
+  min: number
+  /** Maximum shots allowed; the shutter locks once reached. */
+  max: number
+  /** Disables the shutter while an upload is in flight. */
+  busy?: boolean
+  /** Bottom tray content — typically the thumbnail strip + submit CTA. */
+  children?: ReactNode
 }
 
-export function CameraCapture({ onCapture, onCancel }: CameraCaptureProps) {
+/**
+ * Live rear-camera framing surface. It only produces blobs and renders the
+ * shutter; the owning container manages the captured set and submission.
+ */
+export function CameraCapture({
+  onCapture,
+  count,
+  min,
+  max,
+  busy = false,
+  children,
+}: CameraCaptureProps) {
   const { videoRef, status, error, start } = useRearCamera()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [shot, setShot] = useState<string | null>(null)
 
   const isReady = status === 'ready'
+  const atMax = count >= max
+  const canShoot = isReady && !busy && !atMax
 
   const capture = useCallback(() => {
     const video = videoRef.current
@@ -29,14 +50,14 @@ export function CameraCapture({ onCapture, onCancel }: CameraCaptureProps) {
     if (!ctx) return
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    setShot(canvas.toDataURL('image/jpeg', 0.92))
-  }, [videoRef])
-
-  const retake = useCallback(() => setShot(null), [])
-
-  const confirm = useCallback(() => {
-    if (shot) onCapture?.(shot)
-  }, [shot, onCapture])
+    canvas.toBlob(
+      (blob) => {
+        if (blob) onCapture(blob)
+      },
+      'image/jpeg',
+      JPEG_QUALITY,
+    )
+  }, [onCapture, videoRef])
 
   return (
     <main className="capture" aria-label="Chụp ảnh thiết bị">
@@ -46,59 +67,41 @@ export function CameraCapture({ onCapture, onCancel }: CameraCaptureProps) {
         playsInline
         muted
         aria-hidden={!isReady}
-        data-hidden={shot !== null}
       />
-
-      {shot && (
-        <img className="capture__shot" src={shot} alt="Ảnh thiết bị vừa chụp" />
-      )}
-
       <canvas ref={canvasRef} className="capture__canvas" />
 
-      {/* Live framing UI */}
-      {!shot && (
-        <div className="capture__overlay">
+      <div className="capture__overlay">
+        <div className="capture__top">
           <p className="capture__hint" role="status">
             {INSTRUCTION}
           </p>
-
-          <div className="capture__frame" aria-hidden="true" />
-
-          <div className="capture__controls">
-            <button
-              type="button"
-              className="pill pill--primary"
-              onClick={capture}
-              disabled={!isReady}
-            >
-              Chụp thủ công
-            </button>
-            <button type="button" className="pill" onClick={onCancel}>
-              Hủy
-            </button>
-          </div>
+          <p className="capture__counter" aria-live="polite">
+            {count}/{max} ảnh
+            {count < min ? ` · cần tối thiểu ${min}` : ''}
+          </p>
         </div>
-      )}
 
-      {/* Captured-photo review UI */}
-      {shot && (
-        <div className="capture__overlay capture__overlay--review">
-          <div className="capture__controls">
-            <button
-              type="button"
-              className="pill pill--primary"
-              onClick={confirm}
-            >
-              Dùng ảnh
-            </button>
-            <button type="button" className="pill" onClick={retake}>
-              Chụp lại
-            </button>
-          </div>
+        <div className="capture__frame" aria-hidden="true" />
+
+        <div className="capture__bottom">
+          {children}
+          <button
+            type="button"
+            className="capture__shutter"
+            onClick={capture}
+            disabled={!canShoot}
+            aria-label="Chụp ảnh thiết bị"
+          >
+            <span className="capture__shutter-core" />
+          </button>
+          {atMax && (
+            <p className="capture__note" role="status">
+              Đã đạt tối đa {max} ảnh
+            </p>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Loading + error states */}
       {status === 'requesting' && (
         <p className="capture__status" role="status">
           Đang mở camera sau…
