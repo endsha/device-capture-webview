@@ -60,6 +60,17 @@ export async function proxyToPvi(
   config: PviProxyConfig,
   input: ProxyInput,
 ): Promise<ProxyOutput> {
+  // --- TEMP DEBUG (gỡ sau khi xác định xong sự cố key) ---
+  // Mỗi request đi qua proxy sẽ in 1 dòng. KHÔNG in giá trị key.
+  console.log('[pvi-proxy][debug] request', {
+    method: input.method,
+    subPath: input.subPath,
+    allowed: isAllowed(input.method, input.subPath),
+    apiKeyPresent: Boolean(config.apiKey),
+    apiKeyLength: config.apiKey?.length ?? 0,
+  })
+  // --- END TEMP DEBUG ---
+
   // Reject unknown routes before touching the credential — a leaked proxy URL
   // must not reach any PVI App endpoint beyond the two we forward.
   if (!isAllowed(input.method, input.subPath)) {
@@ -67,6 +78,12 @@ export async function proxyToPvi(
   }
 
   if (!config.apiKey) {
+    // --- TEMP DEBUG ---
+    console.warn(
+      '[pvi-proxy][debug] BLOCKED → trả 500: config.apiKey rỗng. ' +
+        'Container KHÔNG nhận được PVI_APP_API_KEY (kiểm tra .pvi.env + env_file).',
+    )
+    // --- END TEMP DEBUG ---
     return jsonOutput(500, {
       error: 'PVI_APP_API_KEY chưa được cấu hình trên server.',
     })
