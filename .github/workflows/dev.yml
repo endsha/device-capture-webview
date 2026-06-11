@@ -6,7 +6,7 @@ on:
 
 jobs:
   publish:
-    name: Build image · push to registry
+    name: Build images · push to registry
     if: github.ref == 'refs/heads/main'
     runs-on: self-hosted
     steps:
@@ -17,17 +17,26 @@ jobs:
       - name: Log in to registry
         run: echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY_HOST }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
 
-      - name: Build image
+      - name: Build webview image
         run: |
           docker build --target serve \
             -t ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:${{ github.sha }} \
             -t ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:latest \
             .
 
-      - name: Push image
+      - name: Build BFF image
+        run: |
+          docker build -f Dockerfile.bff --target serve \
+            -t ${{ secrets.REGISTRY_HOST }}/device-capture-webview-bff-dev:${{ github.sha }} \
+            -t ${{ secrets.REGISTRY_HOST }}/device-capture-webview-bff-dev:latest \
+            .
+
+      - name: Push images
         run: |
           docker push ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:${{ github.sha }}
           docker push ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:latest
+          docker push ${{ secrets.REGISTRY_HOST }}/device-capture-webview-bff-dev:${{ github.sha }}
+          docker push ${{ secrets.REGISTRY_HOST }}/device-capture-webview-bff-dev:latest
 
       - name: Log out of registry
         if: always()

@@ -1,8 +1,11 @@
-# Joins an existing external network where the BFF service "bff"
-# is reachable on port 3000. Create the network once on the host:
+# Webview SPA + PVI proxy BFF. Both images are built from this repo.
+# Joins an existing external network so other PVI services on the same
+# host can reach them (or vice versa). Create the network once:
 #   docker network create partners-net
-# and ensure the BFF compose stack joins the same network with
-# `networks: [partners-net]`.
+#
+# Secrets live in .pvi.env on the host (NEVER committed):
+#   PVI_APP_API_KEY=<the-real-key>
+#   # PVI_API_BASE=https://api-admin.pviplus.com.vn   # optional override
 
 services:
   webview:
@@ -11,8 +14,20 @@ services:
     restart: unless-stopped
     ports:
       - "8011:8080"
+    depends_on:
+      - bff
     networks:
       - partners-net
+
+  bff:
+    image: ${REGISTRY_HOST}/device-capture-webview-bff-dev:latest
+    container_name: device-capture-webview-bff-dev
+    restart: unless-stopped
+    env_file: .pvi.env
+    networks:
+      - partners-net
+    # No `ports:` block — only the webview talks to the BFF, over
+    # the internal partners-net network.
 
 networks:
   partners-net:
