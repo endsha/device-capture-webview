@@ -46,6 +46,10 @@
 
 /* --- Top: instruction + counter --- */
 .capture__top {
+  /* Lift above the frame's full-screen scrim (box-shadow), which is painted
+     later in DOM order and would otherwise dim this row. */
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 0.5rem;
   justify-items: center;
