@@ -117,11 +117,10 @@ export function DeviceAssessment() {
             : 'Vui lòng chụp lại theo hướng dẫn.')
         }
       >
-        <button type="button" className="pill pill--primary" onClick={restart}>
-          Thẩm định lại
-        </button>
-        {result.statusCode && (
-          <p className="assess__code">Mã kết quả: {result.statusCode}</p>
+        {!result.passed && (
+          <button type="button" className="pill pill--primary" onClick={restart}>
+            Thẩm định lại
+          </button>
         )}
       </StatusScreen>
     )
