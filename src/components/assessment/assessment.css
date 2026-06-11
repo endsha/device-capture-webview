@@ -2,6 +2,12 @@
 .assess {
   --tone: #ffd23f;
 
+  /* Pill button tokens (mirror .capture) — otherwise .pill--primary resolves
+     var(--frame-color) to an undefined value and renders transparent/dark. */
+  --frame-color: #ffd23f;
+  --pill-bg: rgba(255, 255, 255, 0.92);
+  --pill-text: #1a1a1f;
+
   position: fixed;
   inset: 0;
   display: grid;
