@@ -19,11 +19,9 @@ COPY package.json yarn.lock .yarnrc.yml ./
 # --frozen-lockfile: fail if yarn.lock would change.
 RUN yarn install --frozen-lockfile
 
-# Source.
-COPY tsconfig.json tsconfig.app.json tsconfig.node.json ./
-COPY vite.config.ts eslint.config.js index.html ./
-COPY public ./public
-COPY src ./src
+# Copy everything else. .dockerignore filters out what shouldn't
+# enter the build stage (node_modules, dist, .git, secrets, etc.).
+COPY . .
 
 # tsc -b && vite build -> /app/dist
 RUN yarn build
