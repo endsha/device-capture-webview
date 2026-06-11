@@ -52,6 +52,13 @@ jobs:
         with:
           token: ${{ secrets.CI_CHECKOUT_TOKEN }}
 
+      - name: Materialize BFF env from secret JSON
+        env:
+          WEBVIEW_BFF_ENV_JSON: ${{ secrets.WEBVIEW_BFF_ENV_JSON }}
+        run: |
+          ENV_B64=$(printf '%s' "$WEBVIEW_BFF_ENV_JSON" | jq -r 'to_entries[] | "\(.key)=\(.value)"' | base64 -w 0)
+          echo "ENV_B64=${ENV_B64}" >> $GITHUB_ENV
+
       - name: Copy compose file to server
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -63,14 +70,25 @@ jobs:
 
       - name: Pull and restart
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          REGISTRY_HOST: ${{ secrets.REGISTRY_HOST }}
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           password: ${{ secrets.SSH_PASSWORD }}
+          envs: ENV_B64,REGISTRY_HOST,REGISTRY_USERNAME,REGISTRY_PASSWORD
           script: |
             set -e
-            echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY_HOST }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
             cd /opt/pvi/project/device-capture-webview/fe
-            REGISTRY_HOST=${{ secrets.REGISTRY_HOST }} docker compose -p device-capture-webview-dev -f docker-compose-dev.yml pull
-            REGISTRY_HOST=${{ secrets.REGISTRY_HOST }} docker compose -p device-capture-webview-dev -f docker-compose-dev.yml up -d --force-recreate --remove-orphans
-            docker logout ${{ secrets.REGISTRY_HOST }}
+
+            # Materialize .pvi.env from the base64-encoded env produced
+            # in the previous job step. File is rewritten every deploy.
+            printf '%s' "$ENV_B64" | base64 -d > .pvi.env
+            chmod 600 .pvi.env
+
+            echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USERNAME" --password-stdin
+            REGISTRY_HOST="$REGISTRY_HOST" docker compose -p device-capture-webview-dev -f docker-compose-dev.yml pull
+            REGISTRY_HOST="$REGISTRY_HOST" docker compose -p device-capture-webview-dev -f docker-compose-dev.yml up -d --force-recreate --remove-orphans
+            docker logout "$REGISTRY_HOST"
