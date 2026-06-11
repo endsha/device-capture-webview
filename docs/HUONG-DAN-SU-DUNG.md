@@ -26,10 +26,10 @@ Phần kiến trúc & sơ đồ dùng chung cho mọi nhóm:
 1. **Webview SPA** (React 19 + Vite) — giao diện chạy trong trình duyệt của người
    dùng. Đọc mã phiên từ URL, mở camera sau, chụp ảnh, hiển thị kết quả.
 2. **BFF proxy** (*Backend-for-Frontend*) — một lớp server mỏng đứng giữa webview
-   và API thật của PVI. **Lý do tồn tại:** giữ secret `x-api-key` ở phía server,
+   và API thật của PVI. **Lý do tồn tại:** giữ secret `x-pvi-app-key` ở phía server,
    tuyệt đối không để lộ trong bundle JavaScript gửi xuống trình duyệt.
 
-Trình duyệt **chỉ** gọi BFF cùng origin tại `/api/pvi/*`. BFF gắn `x-api-key` rồi
+Trình duyệt **chỉ** gọi BFF cùng origin tại `/api/pvi/*`. BFF gắn `x-pvi-app-key` rồi
 forward lên `https://api-admin.pviplus.com.vn`. Một **allowlist** chỉ cho phép đúng
 2 endpoint đi qua, nên dù URL proxy có bị lộ cũng không thể lạm dụng key cho route
 khác.
@@ -60,14 +60,14 @@ flowchart TB
   end
 
   subgraph BFFBox["🔒 Container BFF (Hono :3000)"]
-    proxy["pvi-proxy.ts\n+ x-api-key\n+ allowlist 2 endpoint"]
+    proxy["pvi-proxy.ts\n+ x-pvi-app-key\n+ allowlist 2 endpoint"]
   end
 
   upstream["☁️ PVI Admin API\napi-admin.pviplus.com.vn\n/api/v1/pvi-app/*"]
 
   libApi -- "fetch /api/pvi/*\n(same-origin)" --> nginx
   nginx -- "proxy_pass /api/*" --> proxy
-  proxy -- "fetch + x-api-key" --> upstream
+  proxy -- "fetch + x-pvi-app-key" --> upstream
 ```
 
 ### Sơ đồ thành phần (ASCII)
@@ -100,9 +100,9 @@ flowchart TB
  │  CONTAINER BFF — Hono :3000  (server/index.ts → pvi-proxy.ts)  │
  │   • Đọc PVI_APP_API_KEY từ env container                       │
  │   • Allowlist: chỉ POST /sessions/verify & /sessions/:id/assessment
- │   • Gắn header x-api-key rồi forward                            │
+ │   • Gắn header x-pvi-app-key rồi forward                            │
  └─────────────────────────────────┬─────────────────────────────┘
-                                    │  HTTPS + x-api-key
+                                    │  HTTPS + x-pvi-app-key
                                     ▼
  ┌───────────────────────────────────────────────────────────────┐
  │  PVI ADMIN API   https://api-admin.pviplus.com.vn              │
@@ -153,7 +153,7 @@ sequenceDiagram
   else Có token hợp lệ
     W->>N: POST /api/pvi/sessions/verify { sessionToken }
     N->>B: forward /sessions/verify
-    B->>P: POST /api/v1/pvi-app/sessions/verify<br/>(+ x-api-key)
+    B->>P: POST /api/v1/pvi-app/sessions/verify<br/>(+ x-pvi-app-key)
     P-->>B: { status, partnerTransactionId, expiresAt }
     B-->>W: kết quả verify
     alt status ≠ "VERIFIED"
@@ -168,7 +168,7 @@ sequenceDiagram
       W->>W: assertValidImageSet() — kiểm số lượng & dung lượng
       W->>N: POST /api/pvi/sessions/{token}/assessment<br/>(multipart, field "images")
       N->>B: forward (giữ nguyên boundary)
-      B->>P: POST .../sessions/{token}/assessment (+ x-api-key)
+      B->>P: POST .../sessions/{token}/assessment (+ x-pvi-app-key)
       P-->>B: { passed, statusCode, message }
       B-->>W: kết quả thẩm định
       W-->>U: Màn hình "Đạt" / "Chưa đạt" + nút Thẩm định lại
@@ -185,7 +185,7 @@ sequenceDiagram
      │           đọc token pses_         │              │                │
      │                  │── POST /api/pvi/sessions/verify ──▶            │
      │                  │                │── forward ──▶│                │
-     │                  │                │              │── +x-api-key ─▶│
+     │                  │                │              │── +x-pvi-app-key ─▶│
      │                  │                │              │◀── status ─────│
      │                  │◀───────── { VERIFIED } ───────│                │
      │◀── mở camera ────│                │              │                │
@@ -194,7 +194,7 @@ sequenceDiagram
      │                  │                │              │                │
   bấm "Gửi" ─────────▶ assertValidImageSet()            │                │
      │                  │── POST /sessions/{token}/assessment (multipart)│
-     │                  │                │── forward ──▶│── +x-api-key ─▶│
+     │                  │                │── forward ──▶│── +x-pvi-app-key ─▶│
      │                  │                │              │◀── passed ─────│
      │◀── Đạt/Chưa đạt ─│◀──────────────────────────────│                │
 ```
@@ -309,7 +309,7 @@ BFF forward 2 request này lên upstream thật:
 POST https://api-admin.pviplus.com.vn/api/v1/pvi-app/sessions/verify
 POST https://api-admin.pviplus.com.vn/api/v1/pvi-app/sessions/{token}/assessment
 ```
-kèm header `x-api-key` (secret, do server giữ).
+kèm header `x-pvi-app-key` (secret, do server giữ).
 
 ### 2.3. Ràng buộc cần biết
 
@@ -352,7 +352,7 @@ Mở app kèm token để test:
 
 | Biến | Phía | Mục đích |
 |---|---|---|
-| `PVI_APP_API_KEY` | **Server-only** | Secret `x-api-key`. **Không** prefix `VITE_`. |
+| `PVI_APP_API_KEY` | **Server-only** | Secret `x-pvi-app-key`. **Không** prefix `VITE_`. |
 | `PVI_API_BASE` | Server-only | Override origin upstream (mặc định `api-admin.pviplus.com.vn`). |
 | `VITE_BFF_BASE` | Client | Đổi base path BFF nếu host khác (mặc định `/api/pvi`). |
 | `PORT` | Server | Cổng BFF Hono (mặc định 3000). |

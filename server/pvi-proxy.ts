@@ -1,10 +1,10 @@
 /**
  * PVI assessment BFF proxy — server-side only.
  *
- * The webview must never hold the PVI App `x-api-key`. The browser calls our
- * own origin (`/api/pvi/...`); this handler injects the secret key and forwards
- * the request to the real PVI admin API. An allowlist keeps the proxy from
- * being used as an open relay for the credential.
+ * The webview must never hold the PVI App key (`x-pvi-app-key`). The browser
+ * calls our own origin (`/api/pvi/...`); this handler injects the secret key and
+ * forwards the request to the real PVI admin API. An allowlist keeps the proxy
+ * from being used as an open relay for the credential.
  */
 
 export const DEFAULT_API_BASE = 'https://api-admin.pviplus.com.vn'
@@ -18,7 +18,7 @@ export const PROXY_MOUNT = '/api/pvi'
 export interface PviProxyConfig {
   /** Base origin of the PVI admin API, e.g. https://api-admin.pviplus.com.vn */
   apiBase: string
-  /** Secret PVI App `x-api-key`. Never exposed to the client. */
+  /** Secret PVI App key, sent upstream as `x-pvi-app-key`. Never exposed to the client. */
   apiKey: string
 }
 
@@ -90,7 +90,11 @@ export async function proxyToPvi(
   }
 
   const url = `${config.apiBase}${UPSTREAM_PREFIX}${input.subPath}`
-  const headers: Record<string, string> = { 'x-api-key': config.apiKey }
+  // Upstream's /api/v1/pvi-app/* guard authenticates with the PVI App key under
+  // the `x-pvi-app-key` header (NOT `x-api-key`, which is the partner key for a
+  // different endpoint). Sending the wrong header name makes the upstream reply
+  // 401 "Missing PVI app key". Verified against the DeviceHealthCheck client.
+  const headers: Record<string, string> = { 'x-pvi-app-key': config.apiKey }
   // Forward the browser's content-type verbatim — critical for multipart so
   // the upstream parser receives the original boundary.
   if (input.contentType) headers['content-type'] = input.contentType
