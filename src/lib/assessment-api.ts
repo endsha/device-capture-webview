@@ -8,7 +8,7 @@
 const BFF_BASE = import.meta.env.VITE_BFF_BASE?.trim() || '/api/pvi'
 
 export const MIN_IMAGES = 2
-export const MAX_IMAGES = 10
+export const MAX_IMAGES = 4
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024 // 3 MiB per image
 
 export type SessionStatus = 'VERIFIED' | (string & {})

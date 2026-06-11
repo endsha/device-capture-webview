@@ -1,7 +1,7 @@
 # Hướng dẫn sử dụng — Device Capture Webview (PVI)
 
 > Webview thẩm định thiết bị của PVI. Đối tác nhúng một đường link chứa mã phiên
-> (`session=pses_...`); người dùng mở link, chụp 2–10 ảnh thiết bị bằng camera sau,
+> (`session=pses_...`); người dùng mở link, chụp 2–4 ảnh thiết bị bằng camera sau,
 > hệ thống gửi ảnh lên dịch vụ thẩm định PVI và trả về kết quả **Đạt / Chưa đạt**.
 
 Tài liệu này phục vụ 4 nhóm. Nhảy tới phần phù hợp:
@@ -160,7 +160,7 @@ sequenceDiagram
       W-->>U: "Phiên chưa được xác thực"
     else VERIFIED
       W->>U: Mở camera sau, hiện khung chụp
-      loop Chụp 2–10 ảnh (mỗi ảnh < 3 MiB)
+      loop Chụp 2–4 ảnh (mỗi ảnh < 3 MiB)
         U->>W: Bấm nút chụp
         W->>W: vẽ frame ra canvas → JPEG blob (q=0.9)
       end
@@ -190,7 +190,7 @@ sequenceDiagram
      │                  │◀───────── { VERIFIED } ───────│                │
      │◀── mở camera ────│                │              │                │
      │                  │                │              │                │
-  [chụp 2–10 ảnh] ───▶ canvas→JPEG blob  │              │                │
+  [chụp 2–4 ảnh] ───▶ canvas→JPEG blob  │              │                │
      │                  │                │              │                │
   bấm "Gửi" ─────────▶ assertValidImageSet()            │                │
      │                  │── POST /sessions/{token}/assessment (multipart)│
@@ -237,7 +237,7 @@ Các bước:
 2. **Cấp quyền camera** khi trình duyệt hỏi. Nếu lỡ từ chối, bấm **Thử lại** và
    chọn *Cho phép*.
 3. **Đưa thiết bị vào khung hình** rồi bấm nút chụp tròn ở giữa dưới. Chụp **tối
-   thiểu 2 ảnh, tối đa 10 ảnh**. Bộ đếm `x/10 ảnh` hiển thị phía trên.
+   thiểu 2 ảnh, tối đa 4 ảnh**. Bộ đếm `x/4 ảnh` hiển thị phía trên.
 4. Ảnh vừa chụp xuất hiện ở dải thumbnail. Bấm dấu **×** trên ảnh để xoá ảnh xấu
    và chụp lại.
 5. Khi đủ ảnh, bấm **Gửi thẩm định (n)**. Chờ vài giây.
@@ -297,7 +297,7 @@ Content-Type: multipart/form-data
 
 images: <file JPEG 1>
 images: <file JPEG 2>
-...            (2–10 file, mỗi file < 3 MiB)
+...            (2–4 file, mỗi file < 3 MiB)
 ```
 Phản hồi (200):
 ```json
@@ -313,7 +313,7 @@ kèm header `x-pvi-app-key` (secret, do server giữ).
 
 ### 2.3. Ràng buộc cần biết
 
-- **Số ảnh:** 2–10. **Dung lượng:** mỗi ảnh < 3 MiB. Webview tự kiểm tra trước khi
+- **Số ảnh:** 2–4. **Dung lượng:** mỗi ảnh < 3 MiB. Webview tự kiểm tra trước khi
   gửi (`assertValidImageSet`).
 - **Định dạng ảnh:** JPEG chất lượng 0.9, kích thước theo độ phân giải camera
   (mục tiêu 1920×1080).
@@ -433,7 +433,7 @@ PVI_APP_API_KEY=<key-thật>
 
 ### 4.3. nginx — điểm cần lưu ý (`nginx.conf`)
 
-- `client_max_body_size 25m` — đủ cho 10 ảnh × 3 MiB + overhead multipart.
+- `client_max_body_size 25m` — dư cho 4 ảnh × 3 MiB + overhead multipart.
 - `proxy_request_buffering off` — stream thẳng body ảnh sang BFF, không buffer.
 - `resolver 127.0.0.11` + biến `$bff_upstream` — hoãn phân giải hostname `bff` tới
   lúc request, nên nginx khởi động được kể cả khi BFF chưa lên mạng, và tự bắt IP
@@ -472,7 +472,7 @@ BFF expose `GET /healthz` → `ok`. Dùng cho probe/liveness.
 | Prefix token | Phải bắt đầu `pses_`, param tên `session` | `lib/session.ts` |
 | Trạng thái phiên | Chỉ `VERIFIED` mới qua được guard | `useSessionVerification.ts` |
 | Số ảnh tối thiểu | 2 | `MIN_IMAGES` |
-| Số ảnh tối đa | 10 (nút chụp khoá khi đạt) | `MAX_IMAGES` |
+| Số ảnh tối đa | 4 (nút chụp khoá khi đạt) | `MAX_IMAGES` |
 | Dung lượng/ảnh | < 3 MiB | `MAX_IMAGE_BYTES` |
 | Định dạng | JPEG, quality 0.9 | `CameraCapture.tsx` |
 | Camera | Phải secure context + có quyền | `useRearCamera.ts` |
@@ -505,7 +505,7 @@ BFF expose `GET /healthz` → `ok`. Dùng cho probe/liveness.
 3. **Token hết hạn** → "Phiên không hợp lệ hoặc đã hết hạn".
 4. **Từ chối quyền camera** rồi bấm Thử lại → mở lại được sau khi cấp quyền.
 5. **Chụp 1 ảnh** → nút Gửi vẫn bị khoá (cần ≥ 2).
-6. **Chụp đủ 10 ảnh** → nút chụp khoá, hiện "Đã đạt tối đa 10 ảnh".
+6. **Chụp đủ 4 ảnh** → nút chụp khoá, hiện "Đã đạt tối đa 4 ảnh".
 7. **Xoá 1 ảnh** rồi chụp lại → bộ đếm cập nhật đúng.
 8. **Gửi thành công – passed=true** → màn xanh "Thẩm định đạt".
 9. **Gửi – passed=false** → màn đỏ + mã kết quả.
