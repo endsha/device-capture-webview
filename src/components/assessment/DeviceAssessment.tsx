@@ -3,6 +3,7 @@ import { CameraCapture } from '../camera/CameraCapture'
 import { useSessionVerification } from '../../hooks/useSessionVerification'
 import { useAssessmentSubmission } from '../../hooks/useAssessmentSubmission'
 import { MAX_IMAGES, MIN_IMAGES } from '../../lib/assessment-api'
+import { notifyHostResult } from '../../lib/host-bridge'
 import './assessment.css'
 
 interface Shot {
@@ -85,6 +86,19 @@ export function DeviceAssessment() {
     setShots([])
     reset()
   }, [reset])
+
+  // Notify the embedding mobile host when a verdict is available. UX hint only —
+  // the host must confirm server-side before trusting it. No-op in a browser.
+  useEffect(() => {
+    if (submission.phase !== 'done') return
+    notifyHostResult({
+      passed: submission.result.passed,
+      statusCode: submission.result.statusCode,
+      message: submission.result.message,
+      partnerTransactionId:
+        session.phase === 'verified' ? session.session.partnerTransactionId : '',
+    })
+  }, [submission, session])
 
   if (session.phase === 'verifying') {
     return <StatusScreen tone="neutral" title="Đang xác thực phiên…" loading />
