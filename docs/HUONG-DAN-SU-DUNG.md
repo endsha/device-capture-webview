@@ -13,6 +13,7 @@ Tài liệu này phục vụ 4 nhóm. Nhảy tới phần phù hợp:
 | Lập trình viên chạy/sửa code | [3. Dành cho Developer](#3-dành-cho-developer) |
 | DevOps triển khai | [4. Dành cho DevOps](#4-dành-cho-devops) |
 | QA kiểm thử | [5. Tham chiếu cho QA](#5-tham-chiếu-cho-qa) |
+| Lập trình viên app mobile | [6. Tích hợp vào app mobile](#6-tích-hợp-vào-app-mobile-webview) |
 
 Phần kiến trúc & sơ đồ dùng chung cho mọi nhóm:
 [Kiến trúc tổng thể](#kiến-trúc-tổng-thể) · [Sơ đồ luồng hoạt động](#sơ-đồ-luồng-hoạt-động).
@@ -123,6 +124,7 @@ flowchart TB
 | `src/hooks/useAssessmentSubmission.ts` | Quản lý upload multipart và state kết quả/lỗi. |
 | `src/lib/session.ts` | `getSessionTokenFromUrl()` — lấy & kiểm tra sơ bộ token `pses_`. |
 | `src/lib/assessment-api.ts` | Client gọi BFF: `verifySession`, `submitAssessment`, `assertValidImageSet` + hằng số `MIN/MAX_IMAGES`, `MAX_IMAGE_BYTES`. |
+| `src/lib/host-bridge.ts` | `notifyHostResult()` — phát kết quả cho app mobile host (RN/iOS/Android/Flutter). Xem [mục 6](#6-tích-hợp-vào-app-mobile-webview). |
 | `server/pvi-proxy.ts` | **Lõi BFF** không phụ thuộc framework: `proxyToPvi` (allowlist + gắn key) và `handlePviWebRequest` (adapter Web Fetch). |
 | `server/index.ts` | Server Hono production, mount `/api/pvi/*` + `/healthz`. |
 | `api/pvi/[...path].ts` | Cùng lõi BFF, đóng gói cho **Vercel Edge**. |
@@ -515,6 +517,109 @@ BFF expose `GET /healthz` → `ok`. Dùng cho probe/liveness.
 
 ---
 
+## 6. Tích hợp vào app mobile (WebView)
+
+Khi nhúng link webview vào app mobile, webview **tự phát kết quả thẩm định** cho
+app host qua JS→native bridge ngay khi có verdict (đạt **hoặc** chưa đạt). App
+host bắt tín hiệu để đóng webview / chuyển màn.
+
+### 6.1. Hợp đồng tin nhắn
+
+Webview gửi payload khi thẩm định xong:
+
+```json
+{
+  "type": "PVI_ASSESSMENT_RESULT",
+  "passed": true,
+  "statusCode": "…",
+  "message": "…",
+  "partnerTransactionId": "…"
+}
+```
+
+- Kiểm `type === "PVI_ASSESSMENT_RESULT"` để lọc đúng tin của webview.
+- `passed === true` ⇒ **đạt**; `false` ⇒ chưa đạt (kèm `message` để hiển thị).
+- `partnerTransactionId` để app đối chiếu đúng giao dịch.
+- React Native / Android / Flutter nhận **chuỗi JSON**; iOS WKWebView nhận **object**.
+
+Tên bridge theo nền tảng (đã cố định trong `src/lib/host-bridge.ts`):
+
+| Nền tảng | Cơ chế | Tên |
+|---|---|---|
+| React Native WebView | prop `onMessage` | — |
+| iOS WKWebView | `WKScriptMessageHandler` | `PviAssessment` |
+| Android WebView | `addJavascriptInterface`, method `onResult` | `AndroidPvi` |
+| Flutter `webview_flutter` | `JavascriptChannel` | `PviAssessment` |
+
+### 6.2. Cách nhận từng nền tảng
+
+**React Native WebView**
+```tsx
+<WebView
+  source={{ uri: 'https://device-capture.pviplus.com.vn/?session=pses_...' }}
+  onMessage={(e) => {
+    const d = JSON.parse(e.nativeEvent.data)
+    if (d.type === 'PVI_ASSESSMENT_RESULT' && d.passed) { /* thành công */ }
+  }}
+/>
+```
+
+**iOS WKWebView (Swift)**
+```swift
+let cc = WKUserContentController()
+cc.add(self, name: "PviAssessment")
+config.userContentController = cc
+// delegate:
+func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+  guard m.name == "PviAssessment", let b = m.body as? [String: Any] else { return }
+  if b["type"] as? String == "PVI_ASSESSMENT_RESULT", b["passed"] as? Bool == true {
+    /* thành công */
+  }
+}
+```
+
+**Android WebView (Kotlin)**
+```kotlin
+class PviBridge(val cb: (String) -> Unit) {
+  @JavascriptInterface fun onResult(json: String) = cb(json)
+}
+webView.settings.javaScriptEnabled = true
+webView.addJavascriptInterface(PviBridge { json -> /* parse; passed==true */ }, "AndroidPvi")
+// onResult chạy ở thread nền → marshal về main thread khi cập nhật UI
+```
+
+**Flutter (`webview_flutter`)**
+```dart
+controller.addJavaScriptChannel('PviAssessment', onMessageReceived: (m) {
+  final d = jsonDecode(m.message);
+  if (d['type'] == 'PVI_ASSESSMENT_RESULT' && d['passed'] == true) { /* thành công */ }
+});
+```
+
+### 6.3. Bắt buộc: cấp quyền camera cho WebView native
+
+Webview chụp ảnh bằng `getUserMedia`. WebView native **mặc định không** cấp
+quyền camera — phải bật, nếu không người dùng không chụp được:
+
+| Nền tảng | Cần làm |
+|---|---|
+| Android | `WebChromeClient.onPermissionRequest { it.grant(it.resources) }` + quyền `CAMERA` trong manifest + xin runtime permission |
+| iOS | `NSCameraUsageDescription` trong Info.plist; `config.allowsInlineMediaPlayback = true` |
+| React Native | Quyền camera của app + `mediaCapturePermissionGrantType="grant"` |
+| Flutter | Xử lý `onPermissionRequest` của webview + quyền camera |
+
+Link **phải chạy HTTPS** (đã có) — camera không hoạt động trên HTTP.
+
+### 6.4. ⚠️ Bảo mật — chỉ là gợi ý UX
+
+Tín hiệu `PVI_ASSESSMENT_RESULT` chạy ở phía client nên **có thể bị giả mạo**.
+Dùng nó để điều hướng luồng (đóng webview, hiện "đang xác nhận"), **không** dùng
+làm bằng chứng "đã đạt" cho nghiệp vụ. Nguồn sự thật phải **phía server**:
+callback (`callbackUrl`) PVI gọi về backend khi phiên chuyển `ASSESSED`, hoặc
+backend tự poll trạng thái phiên qua `partnerTransactionId`.
+
+---
+
 ## Phụ lục — Cấu trúc thư mục
 
 ```text
@@ -527,7 +632,7 @@ device-capture-webview/
 │   │   └── camera/                 # CameraCapture + CSS
 │   ├── hooks/                      # useRearCamera, useSessionVerification,
 │   │   │                           #   useAssessmentSubmission
-│   └── lib/                        # session.ts, assessment-api.ts
+│   └── lib/                        # session.ts, assessment-api.ts, host-bridge.ts
 ├── server/
 │   ├── pvi-proxy.ts                # lõi BFF (allowlist + gắn key)
 │   └── index.ts                    # server Hono production
