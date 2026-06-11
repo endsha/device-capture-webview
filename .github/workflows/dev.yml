@@ -1,0 +1,67 @@
+name: DEV
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  publish:
+    name: Build image · push to registry
+    if: github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+
+      - name: Log in to registry
+        run: echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY_HOST }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
+
+      - name: Build image
+        run: |
+          docker build --target serve \
+            -t ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:${{ github.sha }} \
+            -t ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:latest \
+            .
+
+      - name: Push image
+        run: |
+          docker push ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:${{ github.sha }}
+          docker push ${{ secrets.REGISTRY_HOST }}/device-capture-webview-dev:latest
+
+      - name: Log out of registry
+        if: always()
+        run: docker logout ${{ secrets.REGISTRY_HOST }}
+
+  deploy-dev:
+    name: Deploy to dev server
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+
+      - name: Copy compose file to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          source: docker-compose-dev.yml
+          target: /opt/pvi/project/device-capture-webview/fe
+
+      - name: Pull and restart
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          script: |
+            set -e
+            echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login ${{ secrets.REGISTRY_HOST }} -u ${{ secrets.REGISTRY_USERNAME }} --password-stdin
+            cd /opt/pvi/project/device-capture-webview/fe
+            REGISTRY_HOST=${{ secrets.REGISTRY_HOST }} docker compose -p device-capture-webview-dev -f docker-compose-dev.yml pull
+            REGISTRY_HOST=${{ secrets.REGISTRY_HOST }} docker compose -p device-capture-webview-dev -f docker-compose-dev.yml up -d --force-recreate --remove-orphans
+            docker logout ${{ secrets.REGISTRY_HOST }}

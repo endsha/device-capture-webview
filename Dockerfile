@@ -31,7 +31,7 @@ RUN yarn build
 # ---------- Stage 2: runtime ----------
 # Official nginx alpine. Master runs as root; workers run as the
 # nginx user.
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.27-alpine AS serve
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html

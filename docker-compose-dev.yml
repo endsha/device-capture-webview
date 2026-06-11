@@ -1,0 +1,20 @@
+# Joins an existing external network where the BFF service "bff"
+# is reachable on port 3000. Create the network once on the host:
+#   docker network create partners-net
+# and ensure the BFF compose stack joins the same network with
+# `networks: [partners-net]`.
+
+services:
+  webview:
+    image: ${REGISTRY_HOST}/device-capture-webview-dev:latest
+    container_name: device-capture-webview-dev
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    networks:
+      - partners-net
+
+networks:
+  partners-net:
+    external: true
+    name: partners-net
