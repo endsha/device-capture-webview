@@ -39,7 +39,7 @@ function StatusScreen({ tone, title, message, loading, children }: StatusScreenP
  * user capture 2–10 rear-camera shots, submit them, then show the verdict.
  */
 export function DeviceAssessment() {
-  const { state: session, retry } = useSessionVerification()
+  const { state: session } = useSessionVerification()
   const { state: submission, submit, reset } = useAssessmentSubmission()
   const [shots, setShots] = useState<Shot[]>([])
   const idRef = useRef(0)
@@ -97,9 +97,6 @@ export function DeviceAssessment() {
         title="Không mở được phiên thẩm định"
         message={session.reason}
       >
-        <button type="button" className="pill pill--primary" onClick={retry}>
-          Thử lại
-        </button>
       </StatusScreen>
     )
   }
