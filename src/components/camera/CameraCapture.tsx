@@ -76,8 +76,7 @@ export function CameraCapture({
             {INSTRUCTION}
           </p>
           <p className="capture__counter" aria-live="polite">
-            {count}/{max} ảnh
-            {count < min ? ` · cần tối thiểu ${min}` : ''}
+            Đã chụp {count} · tối thiểu {min} và tối đa {max} ảnh
           </p>
         </div>
 
