@@ -19,18 +19,6 @@ const config = {
   apiKey: process.env.PVI_APP_API_KEY?.trim() || '',
 }
 
-// --- TEMP DEBUG (gỡ sau khi xác định xong sự cố key) ---
-// In ra TÌNH TRẠNG key, KHÔNG in giá trị. Dùng để soi xem container có
-// nhận được PVI_APP_API_KEY từ .pvi.env hay không.
-console.log('[pvi-proxy][debug] startup', {
-  apiBase: config.apiBase,
-  apiKeyPresent: Boolean(config.apiKey),
-  apiKeyLength: config.apiKey.length, // hex key kỳ vọng dài 64
-  envHasKey: 'PVI_APP_API_KEY' in process.env,
-  rawEnvLength: (process.env.PVI_APP_API_KEY ?? '').length, // lệch 64 → có khoảng trắng/nháy thừa
-})
-// --- END TEMP DEBUG ---
-
 if (!config.apiKey) {
   console.warn(
     '[pvi-proxy] PVI_APP_API_KEY is empty — all /api/pvi/* requests will 500.',
