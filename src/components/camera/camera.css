@@ -34,10 +34,22 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   align-items: center;
+  /* Side padding scales with viewport so it breathes on tablets and stays
+     tight on 320px phones; vertical padding respects the device safe areas. */
   padding:
-    calc(var(--safe-top) + 1.25rem) 1.25rem
+    calc(var(--safe-top) + 1.25rem) clamp(0.9rem, 4vw, 2rem)
     calc(var(--safe-bottom) + 1.75rem);
   pointer-events: none;
+}
+
+/* Landscape phones are short: reclaim vertical space so the frame, instruction
+   and shutter all fit without clipping. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .capture__overlay {
+    padding:
+      calc(var(--safe-top) + 0.6rem) clamp(0.9rem, 4vw, 2rem)
+      calc(var(--safe-bottom) + 0.75rem);
+  }
 }
 
 .capture__overlay > * {
@@ -58,19 +70,24 @@
 
 .capture__hint {
   margin: 0;
-  font-size: 1.0625rem;
+  /* Scales from compact phones up to iPad without a hard breakpoint. */
+  font-size: clamp(0.95rem, 0.85rem + 1.2vw, 1.1875rem);
   font-weight: 500;
   letter-spacing: 0.01em;
   text-shadow: 0 1px 6px var(--scrim);
 }
 
 .capture__counter {
+  /* Never let the longer Vietnamese counter overflow a 320px viewport. */
+  max-width: 100%;
   margin: 0;
   padding: 0.3rem 0.85rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: clamp(0.75rem, 0.68rem + 0.7vw, 0.875rem);
   font-weight: 600;
   letter-spacing: 0.02em;
+  text-align: center;
+  text-wrap: balance;
   color: #1a1a1f;
   background: var(--frame-color);
 }
@@ -78,11 +95,16 @@
 /* --- Framing guide --- */
 .capture__frame {
   justify-self: center;
-  width: min(82vw, 460px);
+  /* Sized by BOTH axes so the 3:4 guide always fits, whatever the device:
+       - 82vw  drives portrait phones,
+       - 46vh  keeps the (taller) frame clear of the instruction + shutter rows
+               on short / landscape screens (height ≈ width × 4/3 ≤ ~61vh),
+       - 460px caps it on iPad so it never sprawls. */
+  width: min(82vw, 46vh, 460px);
   aspect-ratio: 3 / 4;
   max-height: 100%;
   border: 2px dashed var(--frame-color);
-  border-radius: 22px;
+  border-radius: clamp(16px, 4vw, 22px);
   box-shadow:
     0 0 0 100vmax var(--scrim),
     inset 0 0 24px rgba(0, 0, 0, 0.25);
